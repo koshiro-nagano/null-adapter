@@ -24,6 +24,7 @@ import numpy as np
 import torch
 from scipy import stats
 from polar.scripts.orth_report import CSS as ORTH_CSS, orth_section
+from polar.scripts.qual_orthf import section as orthf_section
 
 ORDER = ["simcmf", "rgb", "fuse_p", "null_p"]
 LABEL = {"simcmf": "SimCMF", "rgb": "RGB only", "fuse_p": "fuse_p (RGB+p)", "null_p": "null_p (RGB+r)"}
@@ -568,7 +569,7 @@ def build_html(sets, root, findings):
          "<h1>偏光ベンチマーク: SimCMF vs Null-Adapter</h1>",
          f"<p class='sub'>SAM-B + LoRA (SimCMF 実装), クリック 1 点のインスタンス分割, ZJU-RGBP / RGBP-Glass · {esc(seeds_txt)}</p>",
          "<nav><a href='#summary'>要約</a><a href='#setup'>設定</a><a href='#main'>主結果</a><a href='#pairs'>対比較</a>"
-         "<a href='#curves'>学習曲線</a><a href='#size'>サイズ別</a><a href='#gate'>ゲート重み・m(c)</a><a href='#nonneural'>非ニューラル m(c)</a><a href='#orth'>直交化: 少数ラベル・改善案</a><a href='#strata'>層別</a><a href='#qual'>定性結果</a>"
+         "<a href='#curves'>学習曲線</a><a href='#size'>サイズ別</a><a href='#gate'>ゲート重み・m(c)</a><a href='#nonneural'>非ニューラル m(c)</a><a href='#orth'>直交化: 少数ラベル・改善案</a><a href='#orthf'>null_orthf の効く例</a><a href='#strata'>層別</a><a href='#qual'>定性結果</a>"
          "<a href='#notes'>注意点</a></nav>",
          "<h2 id='summary'>要約</h2>", tiles(sets), findings,
          "<h2 id='setup'>実験設定</h2>",
@@ -607,7 +608,7 @@ def build_html(sets, root, findings):
           "<p>w は追加チャネルの埋め込みを RGB 埋め込みに足し込む係数 (ゼロ初期化). p と r はどちらも標準化済みなので大きさは比較可能. "
           "寄与比 = ‖Σ w<sub>i</sub> E<sub>i</sub>(·)‖ / ‖E(c)‖ をパッチトークンごとに計算した値 (評価画像 16 枚; E<sub>i</sub> も学習されるため w 単独では大きさが決まらない). "
           "R² は評価集合での「c から p を予測できる割合」(チャネル順は表の w と同じ).</p>",
-          gate_table(sets), nonneural_section(root), orth_section(root), strata_section(root), "<h2 id='qual'>定性結果</h2>",
+          gate_table(sets), nonneural_section(root), orth_section(root), orthf_section(root), strata_section(root), "<h2 id='qual'>定性結果</h2>",
           "<p>各設定で seed 0 のモデルを使い, 画像単位の mIoU 差が大きい例を選んだ (null_p ≫ rgb, null_p ≫ SimCMF, fuse_p ≫ rgb, null_p ≪ rgb). "
           "成功例だけでなく失敗例も含む. 偏光の図は色相 = 偏光角 (2θ), 明度 = 偏光度 (3 色平均) で, p, m(c), r は同じスケール. "
           "予測パネルの数値はその画像のインスタンス平均 IoU. 暗い画像は表示用にのみ明るさを自動調整した (モデル入力は無加工).</p>",

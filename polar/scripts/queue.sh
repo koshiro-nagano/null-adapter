@@ -17,6 +17,8 @@ run() {  # ds n_label seed iters out
 mkdir -p polar/results/zju polar/results/pgsnet
 for s in 0 1 2; do run zju all $s "" polar/results/zju; done          # P1  SimCMF schedule (51 epochs)
 for s in 0 1 2; do run zju 20 $s "" polar/results/zju; done           # P2  20 labelled images, same iterations
-run pgsnet all 0 8020 polar/results/pgsnet                            # P3  10 epochs' worth
-run pgsnet 100 0 8020 polar/results/pgsnet                            # P4
+for s in 0 1 2; do                                                    # P3/P4 10 epochs' worth, seeds interleaved
+  run pgsnet all $s 8020 polar/results/pgsnet
+  run pgsnet 100 $s 8020 polar/results/pgsnet
+done
 echo "[$(date '+%F %T')] queue done"

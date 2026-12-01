@@ -9,6 +9,7 @@ phase2/data/
 toy1/data/
 **/cache/
 **/results/
+**/results_rerun/
 report_assets/
 *.npz
 *.npy

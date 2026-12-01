@@ -7,7 +7,9 @@ Differences from SimCMF's train.py, the same for every method:
     worth of iterations, whatever the label budget;
   * the reported score is the last checkpoint (SimCMF keeps the best evaluation epoch, i.e. selects on the test
     set); the scores at intermediate checkpoints are logged, so the SimCMF-style "peak" can also be read off;
-  * bf16 autocast; the label budget n_label takes the first n images of a seeded permutation (nested budgets).
+  * bf16 autocast; the label budget n_label takes the first n images of a seeded permutation (nested budgets);
+  * an exponential moving average (EMA, decay --ema) of the trainable parameters is kept and also evaluated at the
+    end (mIoU_ema, instances_ema.csv); the headline mIoU stays the last checkpoint.
 
   python -m polar.src.train --ds zju --method null_p --n_label 34 --seed 0 --out polar/results/zju
 """
@@ -34,7 +36,9 @@ MDROP = 0.3
 # projector variants on top of an input method: name -> (input method, projector options)
 VARIANTS = {"null_orth2": ("null_orth", dict(orth=True)),                       # pixel- + token-level orthogonalisation
             "null_orth_g": ("null_orth", dict(gate=True, mdrop=MDROP)),         # + RGB-token gate, modality dropout
-            "null_orth2_g": ("null_orth", dict(orth=True, gate=True, mdrop=MDROP))}
+            "null_orth2_g": ("null_orth", dict(orth=True, gate=True, mdrop=MDROP)),
+            # control for null_orth2_g: the same projector (token orth + gate + dropout) on fuse_p's raw p input
+            "fuse_p2_g": ("fuse_p", dict(orth=True, gate=True, mdrop=MDROP))}
 
 
 def spec(method: str):
@@ -93,6 +97,7 @@ def main():
     ap.add_argument("--bs", type=int, default=4)
     ap.add_argument("--micro", type=int, default=4, help="micro-batch (gradient accumulation) to fit 16 GB")
     ap.add_argument("--n_eval", type=int, default=5, help="evaluations, evenly spaced, the last at the end")
+    ap.add_argument("--ema", type=float, default=0.999, help="EMA decay of the trainable parameters (0: off)")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -122,6 +127,8 @@ def main():
     log(f"trainable parameters {n_train}")
     opt = torch.optim.Adam([p for p in net.parameters() if p.requires_grad], lr=a.lr, betas=(0.9, 0.999), eps=1e-8)
     sched = torch.optim.lr_scheduler.StepLR(opt, step_size=step_every, gamma=0.5)
+    tparams = [p for p in net.parameters() if p.requires_grad]
+    ema = [p.detach().float().clone() for p in tparams] if a.ema > 0 else None
     from monai.losses import DiceCELoss
     lossf = DiceCELoss(sigmoid=True, squared_pred=True, reduction="mean")
 
@@ -143,6 +150,9 @@ def main():
             l.backward()
             loss = loss + l.detach()
         opt.step(); sched.step()
+        if ema is not None:
+            with torch.no_grad():
+                torch._foreach_lerp_(ema, [p.detach().float() for p in tparams], 1 - a.ema)
         run.append(loss)
         if step % 100 == 0:
             log(f"step {step}/{iters} loss {float(torch.stack(run).mean()):.4f} lr {sched.get_last_lr()[0]:.2e} "
@@ -155,7 +165,21 @@ def main():
             log(f"eval step {step}: mIoU {100 * miou:.2f} over {len(rows)} instances")
     with open(out / "instances.csv", "w", newline="") as f:
         w = csv.writer(f); w.writerow(["image", "region", "pixels", "iou", "dice"]); w.writerows(rows)
-    res = {"ds": a.ds, "method": a.method, "n_label": len(lab), "seed": a.seed, "iters": iters,
+    res_ema = {}
+    if ema is not None:
+        with torch.no_grad():
+            last = [p.detach().clone() for p in tparams]
+            for p, e in zip(tparams, ema):
+                p.copy_(e)
+            rows_e = evaluate(net, inputs, el, dev)
+            for p, l in zip(tparams, last):
+                p.copy_(l)
+        with open(out / "instances_ema.csv", "w", newline="") as f:
+            w = csv.writer(f); w.writerow(["image", "region", "pixels", "iou", "dice"]); w.writerows(rows_e)
+        res_ema = {"ema": a.ema, "mIoU_ema": float(np.mean([r[3] for r in rows_e])),
+                   "mDice_ema": float(np.mean([r[4] for r in rows_e]))}
+        log(f"EMA ({a.ema}): mIoU {100 * res_ema['mIoU_ema']:.2f}")
+    res = {**res_ema, "ds": a.ds, "method": a.method, "n_label": len(lab), "seed": a.seed, "iters": iters,
            "mIoU": hist[-1]["mIoU"], "mDice": hist[-1]["mDice"], "peak_mIoU": max(h["mIoU"] for h in hist),
            "history": hist, "trainable": n_train, "seconds": time.time() - t0, "inputs_info": inputs.info}
     (out / "result.json").write_text(json.dumps(res, indent=1))

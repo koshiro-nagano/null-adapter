@@ -15,10 +15,11 @@ BUDGETS = {"zju": [("5", 5), ("10", 10), ("20", 20), ("all", 344)],
            "pgsnet": [("10", 10), ("30", 30), ("100", 100), ("all", 3205)]}
 DNAME = {"zju": "ZJU-RGBP", "pgsnet": "RGBP-Glass"}
 CURVE = ("rgb", "null_orth", "null_orth2_g")
-TABLE = ("rgb", "null_orth", "null_orth2", "null_orth_g", "null_orth2_g")
-LAB = {"rgb": "RGB only", "null_orth": "null_orth", "null_orth2": "null_orth2", "null_orth_g": "null_orth_g",
-       "null_orth2_g": "null_orth2_g"}
-PAIRS = [("null_orth", "rgb"), ("null_orth2_g", "rgb"), ("null_orth2_g", "null_orth")]
+TABLE = ("rgb", "null_orth", "null_orthf", "null_orth2", "null_orth_g", "null_orth2_g", "fuse_p2_g")
+LAB = {"rgb": "RGB only", "null_orth": "null_orth", "null_orthf": "null_orthf", "null_orth2": "null_orth2", "null_orth_g": "null_orth_g",
+       "null_orth2_g": "null_orth2_g", "fuse_p2_g": "fuse_p2_g"}
+PAIRS = [("null_orth", "rgb"), ("null_orth2_g", "rgb"), ("null_orth2_g", "null_orth"), ("fuse_p2_g", "rgb"),
+         ("null_orth2_g", "fuse_p2_g"), ("null_orthf", "rgb"), ("null_orthf", "fuse_p2_g")]
 CSS = """
 :root{--null_orth:#6250d6;--null_orth2_g:#e87ba4}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--null_orth:#9085e9;--null_orth2_g:#d55181}}
@@ -108,7 +109,9 @@ def orth_section(root: Path):
          "<tr><td>null_orth2 (案 1)</td><td>偏光トークンからさらに RGB トークン E(c) 方向の成分を除く (画素 + 特徴の二重直交化)</td></tr>"
          "<tr><td>null_orth_g (案 2)</td><td>偏光トークンに RGB トークンから計算するゲート σ(v·E(c)+b) を掛ける (v=0, b=0 で開始 → 0.5). "
          "学習時は確率 0.3 でサンプルごとに偏光枝を丸ごと落とす (modality dropout, 評価時は落とさない)</td></tr>"
-         "<tr><td>null_orth2_g (案 1+2)</td><td>二重直交化 + ゲート + modality dropout</td></tr></table></div>",
+         "<tr><td>null_orth2_g (案 1+2)</td><td>二重直交化 + ゲート + modality dropout</td></tr>"
+         "<tr><td>fuse_p2_g (対照)</td><td>p をそのまま (fuse_p と同じ)</td><td>null_orth2_g と同じ projector (トークン直交化 + ゲート + dropout). "
+         "null_orth2_g との差 = 画素レベル直交化の効果</td></tr></table></div>",
          "<h3>ラベル数と mIoU (seed 平均)</h3>",
          "<div class='legend'>" + "".join(f"<span class='bar' style='--c:var(--{m})'>{esc(LAB[m])}</span>" for m in CURVE) + "</div>",
          "<div class='grid2'>"]
