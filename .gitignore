@@ -39,3 +39,4 @@ toy1/scripts/add_diagnostics.py
 # local Python env (polar/: uv venv, torch cu128 for sm_120)
 .venv/
 polar/data/
+!polar/report/findings.html

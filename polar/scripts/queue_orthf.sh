@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Replication of null_orthf: ZJU all to 5 seeds, RGBP-Glass all to 7 seeds (rgb and null_orthf).
+# Replication of null_orthf: ZJU all to 7 seeds, RGBP-Glass all to 10 seeds (rgb and null_orthf; seeds >= 5 / 3 also give EMA).
 # Finished runs (result.json) are skipped.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -15,6 +15,6 @@ run() {  # methods ds n_label seed iters out
   done
 }
 M="rgb null_orthf"
-for s in 3 4; do run "$M" zju all $s "" polar/results/zju; done
-for s in 5 6; do run "$M" pgsnet all $s 8020 polar/results/pgsnet; done
+for s in 3 4 5 6; do run "$M" zju all $s "" polar/results/zju; done
+for s in 5 6 7 8 9; do run "$M" pgsnet all $s 8020 polar/results/pgsnet; done
 echo "[$(date '+%F %T')] orthf queue done"

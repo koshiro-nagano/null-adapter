@@ -631,7 +631,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="polar/results")
     ap.add_argument("--out", default="polar/results/report.html")
-    ap.add_argument("--findings", default="polar/results/findings.html", help="HTML fragment for the summary")
+    ap.add_argument("--findings", default="polar/report/findings.html", help="HTML fragment for the summary")
     a = ap.parse_args()
     root = Path(a.root)
     sets = analyse(load(root))
